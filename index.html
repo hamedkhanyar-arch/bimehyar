@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#126b4b">
+<link rel="manifest" href="manifest.webmanifest">
+<title>بیمه‌یار | مدیریت بیمه</title>
+<style>
+:root{--green:#126b4b;--green2:#e8f4ee;--bg:#f4f7f5;--ink:#17231d;--muted:#66736b;--line:#dce6df;--white:#fff}
+*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--green);color:white;padding:18px max(16px,calc((100% - 1120px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+header h1{font-size:23px;margin:0}header small{opacity:.85}
+main{max-width:1120px;margin:22px auto;padding:0 14px}
+nav{display:flex;gap:8px;overflow:auto;padding-bottom:12px}
+button,.btn{border:0;border-radius:10px;padding:11px 15px;background:var(--green);color:white;font:inherit;cursor:pointer}
+nav button{background:white;color:var(--green);border:1px solid var(--line);white-space:nowrap}
+nav button.active{background:var(--green);color:white}
+.panel,.stat{background:white;border:1px solid var(--line);border-radius:15px;padding:16px;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
+.stat small{color:var(--muted)}.stat strong{display:block;font-size:23px;margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 6px}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;font:inherit;background:white}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>*{flex:1;min-width:150px}
+table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:right;padding:10px;border-bottom:1px solid var(--line);font-size:13px}
+.tablewrap{overflow:auto}th{color:var(--muted);background:#f8faf8}
+.muted{color:var(--muted);font-size:13px}.hidden{display:none!important}.danger{background:#a83232}.soft{background:var(--green2);color:var(--green)}
+.item{padding:12px;border:1px solid var(--line);border-radius:10px;margin:8px 0;background:white}
+.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{padding:7px 10px;font-size:12px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+.notice{background:#fff8e6;border:1px solid #f1dfaa;border-radius:10px;padding:12px;font-size:13px;line-height:1.8}
+@media(max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}header{padding:16px}main{margin:14px auto}.stat strong{font-size:19px}}
+</style></head>
+<body>
+<header><div><h1>🛡️ بیمه‌یار</h1><small>مدیریت مشتریان، بیمه‌نامه‌ها و کارمزد</small></div><span id="today"></span></header>
+<main>
+<div class="notice">نسخه آزمایشی اولیه: اطلاعات در همین مرورگر و همین دستگاه ذخیره می‌شود. هنوز فضای ابری و همگام‌سازی گوشی و کامپیوتر فعال نیست. برای اطلاعات واقعی مشتریان، تا راه‌اندازی امنیت و پشتیبان‌گیری ابری صبر کنید.</div>
+<section class="stats">
+<div class="stat"><small>مشتریان</small><strong id="sCustomers">۰</strong></div>
+<div class="stat"><small>بیمه‌نامه‌ها</small><strong id="sPolicies">۰</strong></div>
+<div class="stat"><small>جمع حق‌بیمه ثبت‌شده</small><strong id="sPremium">۰</strong></div>
+<div class="stat"><small>کارمزد دریافتی</small><strong id="sCommission">۰</strong></div>
+</section>
+<nav>
+<button class="active" data-tab="dashboard">داشبورد</button><button data-tab="customers">مشتریان</button><button data-tab="policies">بیمه‌نامه‌ها</button><button data-tab="rates">مقایسه نرخ</button><button data-tab="commissions">کارمزدها</button><button data-tab="backup">پشتیبان‌گیری</button>
+</nav>
+<section id="dashboard" class="tab panel">
+<h2>خلاصه کار</h2><div id="renewals"></div>
+<p class="muted">از منوی بالا برای ثبت مشتری، بیمه‌نامه، مقایسه نرخ و بررسی کارمزد استفاده کنید.</p>
+</section>
+<section id="customers" class="tab panel hidden">
+<h2>ثبت مشتری</h2>
+<form id="customerForm"><div class="grid">
+<div><label>نام و نام خانوادگی</label><input id="cName" required></div>
+<div><label>شماره موبایل</label><input id="cPhone" inputmode="tel" required></div>
+<div><label>کد ملی (اختیاری)</label><input id="cNational"></div>
+<div><label>یادداشت</label><input id="cNote"></div></div><p><button>ذخیره مشتری</button></p></form>
+<h3>فهرست مشتریان</h3><div id="customerList"></div>
+</section>
+<section id="policies" class="tab panel hidden">
+<h2>ثبت بیمه‌نامه</h2>
+<form id="policyForm"><div class="grid">
+<div><label>مشتری</label><select id="pCustomer" required></select></div>
+<div><label>رشته بیمه</label><select id="pType"><option>شخص ثالث</option><option>بدنه</option><option>عمر</option><option>آتش‌سوزی</option></select></div>
+<div><label>شرکت بیمه</label><input id="pCompany" placeholder="مثلاً پاسارگاد، ایران، آسیا" required></div>
+<div><label>کانال فروش</label><select id="pChannel"><option>ازکی</option><option>بیمه‌بازار</option><option>نمایندگی پاسارگاد</option><option>مستقیم</option><option>سایر</option></select></div>
+<div><label>شماره بیمه‌نامه</label><input id="pNumber"></div>
+<div><label>حق‌بیمه (تومان)</label><input id="pPremium" type="number" min="0" required></div>
+<div><label>تاریخ شروع (شمسی، اختیاری)</label><input id="pStart" placeholder="۱۴۰۵/۰۹/۲۹"></div>
+<div><label>تاریخ پایان (شمسی)</label><input id="pExpiry" placeholder="۱۴۰۶/۰۹/۲۹" required></div>
+<div><label>درصد کارمزد توافقی</label><input id="pRate" type="number" min="0" max="100" step=".01" value="0"></div>
+<div><label>کارمزد دریافتی (تومان)</label><input id="pPaid" type="number" min="0" value="0"></div>
+</div><p><button>ذخیره بیمه‌نامه</button></p></form>
+<h3>بیمه‌نامه‌های ثبت‌شده</h3><div id="policyList"></div>
+</section>
+<section id="rates" class="tab panel hidden">
+<h2>مقایسه پیشنهادهای نرخ</h2><p class="muted">این بخش برای ثبت و مقایسه نرخ‌هایی است که از منابع معتبر دریافت می‌کنید؛ فعلاً نرخ واقعی شرکت‌ها را خودکار استعلام نمی‌کند.</p>
+<form id="rateForm"><div class="grid">
+<div><label>رشته بیمه</label><select id="rType"><option>شخص ثالث</option><option>بدنه</option><option>عمر</option><option>آتش‌سوزی</option></select></div>
+<div><label>شرکت بیمه</label><input id="rCompany" required></div>
+<div><label>حق‌بیمه پیشنهادی (تومان)</label><input id="rAmount" type="number" min="0" required></div>
+<div><label>توضیحات شرایط / پوشش</label><input id="rNote"></div>
+</div><p><button>افزودن پیشنهاد</button></p></form><div id="rateList"></div>
+</section>
+<section id="commissions" class="tab panel hidden">
+<h2>گزارش کارمزد</h2><p class="muted">کارمزد مورد انتظار بر اساس حق‌بیمه × درصد ثبت‌شده محاسبه می‌شود.</p><div id="commissionList"></div>
+</section>
+<section id="backup" class="tab panel hidden">
+<h2>پشتیبان‌گیری و انتقال</h2><p class="muted">فایل پشتیبان شامل مشتریان، بیمه‌نامه‌ها و پیشنهادهای نرخ است. آن را در جای امن نگهداری کنید.</p>
+<div class="actions"><button id="exportBtn">دانلود پشتیبان JSON</button><button class="soft" id="csvBtn">خروجی مشتریان CSV</button></div>
+<label>بازیابی فایل پشتیبان JSON</label><input id="importFile" type="file" accept=".json,application/json"><p><button id="importBtn">بازیابی اطلاعات</button></p>
+</section>
+</main><footer>بیمه‌یار — نسخه آزمایشی اولیه | پیش از استفاده عملیاتی، پشتیبان‌گیری و امنیت ابری باید راه‌اندازی شود.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const load=(k,d=[])=>{try{return JSON.parse(localStorage.getItem('by_'+k))||d}catch{return d}};
+let customers=load('customers'),policies=load('policies'),rates=load('rates');
+const save=()=>{localStorage.setItem('by_customers',JSON.stringify(customers));localStorage.setItem('by_policies',JSON.stringify(policies));localStorage.setItem('by_rates',JSON.stringify(rates));render()};
+const fa=n=>Number(n||0).toLocaleString('fa-IR');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('today').textContent=new Date().toLocaleDateString('fa-IR');
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.tab').forEach(x=>x.classList.add('hidden'));$(b.dataset.tab).classList.remove('hidden')});
+$('customerForm').onsubmit=e=>{e.preventDefault();customers.push({id:Date.now(),name:$('cName').value.trim(),phone:$('cPhone').value.trim(),national:$('cNational').value.trim(),note:$('cNote').value.trim()});e.target.reset();save()};
+$('policyForm').onsubmit=e=>{e.preventDefault();policies.push({id:Date.now(),customerId:Number($('pCustomer').value),type:$('pType').value,company:$('pCompany').value.trim(),channel:$('pChannel').value,number:$('pNumber').value.trim(),premium:Number($('pPremium').value),start:$('pStart').value.trim(),expiry:$('pExpiry').value.trim(),rate:Number($('pRate').value),paid:Number($('pPaid').value)});e.target.reset();$('pRate').value=0;$('pPaid').value=0;save()};
+$('rateForm').onsubmit=e=>{e.preventDefault();rates.push({id:Date.now(),type:$('rType').value,company:$('rCompany').value.trim(),amount:Number($('rAmount').value),note:$('rNote').value.trim()});e.target.reset();save()};
+function del(arr,id){if(confirm('این مورد حذف شود؟')){let i=arr.findIndex(x=>x.id===id);if(i>=0)arr.splice(i,1);save()}}
+function render(){
+$('sCustomers').textContent=fa(customers.length);$('sPolicies').textContent=fa(policies.length);
+$('sPremium').textContent=fa(policies.reduce((s,p)=>s+p.premium,0))+' تومان';
+$('sCommission').textContent=fa(policies.reduce((s,p)=>s+(p.paid||0),0))+' تومان';
+$('pCustomer').innerHTML=customers.map(c=>`<option value="${c.id}">${esc(c.name)} — ${esc(c.phone)}</option>`).join('');
+$('customerList').innerHTML=customers.length?customers.map(c=>`<div class="item"><b>${esc(c.name)}</b><div class="muted">${esc(c.phone)} ${c.national?' | کد ملی: '+esc(c.national):''}</div><div class="muted">${esc(c.note)}</div><div class="actions"><button class="danger" onclick="del(customers,${c.id})">حذف</button></div></div>`).join(''):'<p class="muted">هنوز مشتری ثبت نشده است.</p>';
+$('policyList').innerHTML=policies.length?policies.map(p=>{let c=customers.find(x=>x.id===p.customerId);return `<div class="item"><b>${esc(c?.name||'مشتری حذف‌شده')} — ${esc(p.type)}</b><div class="muted">${esc(p.company)} | ${esc(p.channel)} | پایان: ${esc(p.expiry)}</div><div class="muted">حق‌بیمه: ${fa(p.premium)} تومان | کارمزد مورد انتظار: ${fa(p.premium*p.rate/100)} | دریافتی: ${fa(p.paid)} تومان</div><div class="actions"><button class="danger" onclick="del(policies,${p.id})">حذف</button></div></div>`}).join(''):'<p class="muted">هنوز بیمه‌نامه ثبت نشده است.</p>';
+$('rateList').innerHTML=rates.length?rates.map(r=>`<div class="item"><b>${esc(r.type)} — ${esc(r.company)}</b><div>${fa(r.amount)} تومان</div><div class="muted">${esc(r.note)}</div><div class="actions"><button class="danger" onclick="del(rates,${r.id})">حذف</button></div></div>`).join(''):'<p class="muted">پیشنهادی ثبت نشده است.</p>';
+$('commissionList').innerHTML=policies.length?`<div class="tablewrap"><table><thead><tr><th>مشتری</th><th>کانال</th><th>حق‌بیمه</th><th>درصد</th><th>مورد انتظار</th><th>دریافتی</th></tr></thead><tbody>${policies.map(p=>{let c=customers.find(x=>x.id===p.customerId);return `<tr><td>${esc(c?.name||'—')}</td><td>${esc(p.channel)}</td><td>${fa(p.premium)}</td><td>${fa(p.rate)}٪</td><td>${fa(p.premium*p.rate/100)}</td><td>${fa(p.paid)}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="muted">برای گزارش، ابتدا بیمه‌نامه ثبت کنید.</p>';
+$('renewals').innerHTML=policies.length?policies.map(p=>`<div class="item"><b>${esc(p.type)} — ${esc(customers.find(c=>c.id===p.customerId)?.name||'—')}</b><div class="muted">${esc(p.company)} | تاریخ پایان ثبت‌شده: ${esc(p.expiry)}</div></div>`).join(''):'<p class="muted">هنوز بیمه‌نامه‌ای ثبت نشده است. تاریخ‌ها در این نسخه به‌صورت متنی ذخیره می‌شوند و محاسبه خودکار روزهای مانده هنوز فعال نیست.</p>';
+}
+$('exportBtn').onclick=()=>download('bimehyar-backup.json',JSON.stringify({version:1,customers,policies,rates},null,2),'application/json');
+$('csvBtn').onclick=()=>{let rows=[['نام','موبایل','کدملی','یادداشت'],...customers.map(c=>[c.name,c.phone,c.national,c.note])];download('bimehyar-customers.csv','\ufeff'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv;charset=utf-8')};
+function download(name,data,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
+$('importBtn').onclick=async()=>{let f=$('importFile').files[0];if(!f)return alert('ابتدا فایل JSON را انتخاب کنید');try{let d=JSON.parse(await f.text());if(!Array.isArray(d.customers)||!Array.isArray(d.policies)||!Array.isArray(d.rates))throw 0;if(confirm('اطلاعات فعلی با فایل پشتیبان جایگزین شود؟')){customers=d.customers;policies=d.policies;rates=d.rates;save();alert('بازیابی انجام شد')}}catch{alert('فایل پشتیبان معتبر نیست')}};
+render();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script></body></html>

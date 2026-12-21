@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+خان یار: <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
@@ -54,6 +54,7 @@ form button{width:100%}
 <button onclick="showPage('customers',this)">مشتریان</button>
 <button onclick="showPage('policies',this)">بیمه‌نامه‌ها</button>
 <button onclick="showPage('reports',this)">گزارش‌ها</button>
+<button onclick="showPage('reminders',this)">یادآوری سررسید</button>
 <button onclick="showPage('backup',this)">پشتیبان‌گیری</button>
 </nav>
 <section id="dashboard">
@@ -84,7 +85,8 @@ form button{width:100%}
 <form id="policyForm">
 <label>انتخاب مشتری</label><select id="pCustomer" required><option value="">انتخاب مشتری</option></select>
 <label>شرکت بیمه</label><select id="pCompany" required>
-<option value="">انتخاب کنید</option><option>ایران</option><option>آسیا</option><option>البرز</option><option>دانا</option><option>پارسیان</option><option>پاسارگاد</option><option>سامان</option><option>دی</option><option>سینا</option><option>سایر</option></select>
+<option value="">انتخاب کنید</option><option>ایران</option><option>آسیا</option><option>البرز</option><option>دانا</option><option>پارسیان</option><option>پاسارگاد</option><option>سامان</option>
+خان یار: <option>دی</option><option>سینا</option><option>سایر</option></select>
 <label>نوع بیمه</label><select id="pType" required>
 <option value="">انتخاب کنید</option><option>شخص ثالث</option><option>بدنه</option><option>آتش‌سوزی</option><option>درمان تکمیلی</option><option>عمر</option><option>مسئولیت</option><option>حوادث</option><option>مسافرتی</option><option>باربری</option><option>سایر</option></select>
 <label>شماره بیمه‌نامه</label><input id="pNumber" required>
@@ -99,6 +101,13 @@ form button{width:100%}
 </section>
 
 <section id="reports" class="hidden"><div class="panel"><h3>گزارش فروش</h3><div id="reportContent"></div></div></section>
+<section id="reminders" class="hidden">
+  <div class="panel">
+    <h3>یادآوری سررسید بیمه‌نامه‌ها</h3>
+    <p class="muted">بیمه‌نامه‌هایی که تاریخ پایان آن‌ها گذشته یا تا ۳۰ روز آینده به سررسید می‌رسند، اینجا نمایش داده می‌شوند. تاریخ‌ها به شمسی وارد می‌شوند.</p>
+    <div id="reminderContent">در حال بررسی سررسیدها...</div>
+  </div>
+</section>
 <section id="backup" class="hidden"><div class="panel"><h3>پشتیبان‌گیری</h3>
 <p class="muted">پشتیبان شامل اطلاعات این حساب کاربری است.</p>
 <button class="primary" onclick="backup()">دریافت فایل پشتیبان</button>
@@ -163,7 +172,8 @@ async function loadData(){
     id:c.id, name:c.full_name, phone:c.mobile||'', code:c.national_id||'', note:c.notes||''
   }));
   data.policies = pr.data.map(p=>({
-    id:p.id, customerId:p.customer_id, company:p.insurer, type:p.insurance_type,
+    id:p.id, customerI
+خان یار: d:p.customer_id, company:p.insurer, type:p.insurance_type,
     number:p.policy_number, channel:p.sales_channel||'فروش مستقیم',
     premium:Number(p.premium||0), commission:Number(p.commission||0),
     start:p.start_date||'', end:p.end_date||''
@@ -228,6 +238,55 @@ async function deletePolicy(id){
 }
 function customerName(id){return data.customers.find(c=>c.id===id)?.name||'نامشخص';}
 
+function normalizeDigits(value){
+  return String(value||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+}
+function jalaliKeyFromDate(date){
+  const parts = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{
+    year:'numeric',month:'2-digit',day:'2-digit'
+  }).formatToParts(date);
+  const get = type => parts.find(p=>p.type===type)?.value || '';
+  return `${get('year')}/${get('month').padStart(2,'0')}/${get('day').padStart(2,'0')}`;
+}
+function jalaliDaysRemaining(value){
+  const clean = normalizeDigits(value).trim().replace(/[-.]/g,'/');
+  if(!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(clean)) return null;
+  const [y,m,d] = clean.split('/').map(Number);
+  if(m<1 || m>12 || d<1 || d>31) return null;
+  const target = `${y}/${String(m).padStart(2,'0')}/${String(d).padStart(2,'0')}`;
+  const today = new Date();
+  today.setHours(12,0,0,0);
+  for(let offset=-366; offset<=366; offset++){
+    const candidate = new Date(today);
+    candidate.setDate(candidate.getDate()+offset);
+    if(jalaliKeyFromDate(candidate)===target) return offset;
+  }
+  // Dates older than one year are still identified as expired by their Jalali order.
+  const todayKey = jalaliKeyFromDate(today);
+  return target < todayKey ? -367 : null;
+}
+function renderReminders(){
+  const rows = data.policies.map(p=>({...p,days:jalaliDaysRemaining(p.end)}))
+    .filter(p=>p.days!==null && p.days<=30)
+    .sort((a,b)=>a.days-b.days);
+  if(!rows.length){
+    $('reminderContent').innerHTML='در حال حاضر بیمه‌نامه منقضی‌شده یا دارای سررسید در ۳۰ روز آینده‌ای با تاریخ معتبر ثبت نشده است.';
+    ret
+خان یار: urn;
+  }
+  $('reminderContent').innerHTML=rows.map(p=>{
+    const state = p.days<0
+      ? `<span style="color:#b91c1c;font-weight:bold">منقضی شده (${fa(Math.abs(p.days))} روز قبل)</span>`
+      : p.days===0
+        ? `<span style="color:#b45309;font-weight:bold">امروز سررسید می‌شود</span>`
+        : `<span style="color:#1769aa;font-weight:bold">${fa(p.days)} روز تا سررسید</span>`;
+    return `<div class="item"><b>${esc(customerName(p.customerId))}</b><br>
+      ${esc(p.type)} - ${esc(p.company)}<br>
+      شماره بیمه‌نامه: ${esc(p.number)}<br>
+      تاریخ پایان: ${esc(p.end)}<br>${state}</div>`;
+  }).join('');
+}
 function render(){
   $('customerCount').textContent=fa(data.customers.length);
   $('policyCount').textContent=fa(data.policies.length);
@@ -238,6 +297,7 @@ function render(){
   $('policyList').innerHTML=data.policies.map(p=>`<div class="item"><b>${esc(p.type)}</b> - ${esc(p.company)}<br>مشتری: ${esc(customerName(p.customerId))}<br>شماره: ${esc(p.number)}<br>روش فروش: ${esc(p.channel)}<br>حق بیمه: ${fa(p.premium)} تومان<br>کمیسیون: ${fa(p.commission)} تومان<br>شروع: ${esc(p.start)} | پایان: ${esc(p.end)}<br><button class="danger" onclick="deletePolicy('${p.id}')">حذف</button></div>`).join('')||'بیمه‌نامه‌ای ثبت نشده است.';
   $('recentPolicies').innerHTML=data.policies.slice(-5).reverse().map(p=>`<div class="item">${esc(customerName(p.customerId))} - ${esc(p.type)}</div>`).join('')||'هنوز بیمه‌ای ثبت نشده است.';
   $('reportContent').innerHTML=`تعداد مشتریان: ${fa(data.customers.length)}<br>تعداد بیمه‌نامه‌ها: ${fa(data.policies.length)}<br>مجموع حق بیمه: ${fa(data.policies.reduce((s,p)=>s+p.premium,0))} تومان<br>مجموع کمیسیون: ${fa(data.policies.reduce((s,p)=>s+p.commission,0))} تومان<br><hr>`+['فروش مستقیم','ازکی','بیمه‌بازار','نمایندگی'].map(ch=>{let a=data.policies.filter(p=>p.channel===ch);return `${ch}: ${fa(a.length)} بیمه‌نامه - ${fa(a.reduce((s,p)=>s+p.premium,0))} تومان<br>`;}).join('');
+  renderReminders();
 }
 
 function backup(){
@@ -273,7 +333,8 @@ function restore(){
         });
         if(error)throw error;
       }
-      await loadData(); alert('بازیابی انجام شد.');
+      await loadData(); alert('ب
+خان یار: ازیابی انجام شد.');
     }catch(err){alert('خطا در بازیابی: '+(err.message||'فایل نامعتبر است'));}
   };
   reader.readAsText(file);

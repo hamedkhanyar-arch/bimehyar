@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -56,6 +55,7 @@ form button{width:100%}
 <button onclick="showPage('policies',this)">بیمه‌نامه‌ها</button>
 <button onclick="showPage('reports',this)">گزارش‌ها</button>
 <button onclick="showPage('reminders',this)">یادآوری سررسید</button>
+<button onclick="showPage('birthdays',this)">تبریک تولد</button>
 <button onclick="showPage('backup',this)">پشتیبان‌گیری</button>
 </nav>
 <section id="dashboard">
@@ -75,6 +75,7 @@ form button{width:100%}
 <label>نام و نام خانوادگی</label><input id="cName" required>
 <label>شماره موبایل</label><input id="cPhone" required>
 <label>کد ملی</label><input id="cCode">
+<label>تاریخ تولد (اختیاری، شمسی)</label><input id="cBirth" placeholder="مثلاً ۱۳۵۵/۰۵/۲۰">
 <label>یادداشت</label><textarea id="cNote"></textarea>
 <button class="primary">ثبت مشتری</button>
 </form></div>
@@ -107,6 +108,15 @@ form button{width:100%}
     <p class="muted">بیمه‌نامه‌هایی که تاریخ پایان آن‌ها گذشته یا تا ۳۰ روز آینده به سررسید می‌رسند، اینجا نمایش داده می‌شوند. تاریخ‌ها به شمسی وارد می‌شوند.</p>
     <div id="reminderContent">در حال بررسی سررسیدها...</div>
   </div>
+</section>
+<section id="birthdays" class="hidden">
+<div class="panel"><h3>ثبت تاریخ تولد مشتری</h3>
+<p class="muted">برای مشتریان قبلی هم می‌توانید تاریخ تولد را اینجا ثبت یا اصلاح کنید. تاریخ را شمسی وارد کنید، مانند ۱۳۵۵/۰۵/۲۰.</p>
+<label>انتخاب مشتری</label><select id="bCustomer"><option value="">انتخاب مشتری</option></select>
+<label>تاریخ تولد</label><input id="bDate" placeholder="۱۳۵۵/۰۵/۲۰">
+<button class="primary" onclick="saveBirthday()">ذخیره تاریخ تولد</button>
+</div>
+<div class="panel"><h3>تولدهای امروز و ۷ روز آینده</h3><div id="birthdayContent">در حال بررسی تولدها...</div></div>
 </section>
 <section id="backup" class="hidden"><div class="panel"><h3>پشتیبان‌گیری</h3>
 <p class="muted">پشتیبان شامل اطلاعات این حساب کاربری است.</p>
@@ -168,9 +178,10 @@ async function loadData(){
     message('status','خطا در دریافت اطلاعات: '+(cr.error?.message||pr.error?.message));
     return;
   }
-  data.customers = cr.data.map(c=>({
-    id:c.id, name:c.full_name, phone:c.mobile||'', code:c.national_id||'', note:c.notes||''
-  }));
+  data.customers = cr.data.map(c=>{
+    const parsed=parseCustomerNotes(c.notes||'');
+    return {id:c.id,name:c.full_name,phone:c.mobile||'',code:c.national_id||'',note:parsed.note,birth:parsed.birth};
+  });
   data.policies = pr.data.map(p=>({
     id:p.id, customerId:p.customer_id, company:p.insurer, type:p.insurance_type,
     number:p.policy_number, channel:p.sales_channel||'فروش مستقیم',
@@ -195,7 +206,7 @@ $('customerForm').addEventListener('submit',async e=>{
     full_name:$('cName').value.trim(),
     mobile:$('cPhone').value.trim(),
     national_id:$('cCode').value.trim()||null,
-    notes:$('cNote').value.trim()||null
+    notes:packCustomerNotes($('cNote').value.trim(),$('cBirth').value.trim())
   };
   const {error}=await db.from('customers').insert(row);
   if(error){alert('خطا در ثبت مشتری: '+error.message);return;}
@@ -236,6 +247,51 @@ async function deletePolicy(id){
   await loadData();
 }
 function customerName(id){return data.customers.find(c=>c.id===id)?.name||'نامشخص';}
+// نگهداری تاریخ تولد در ستون یادداشت فعلی، بدون نیاز به تغییر ساختار پایگاه داده
+function parseCustomerNotes(value){
+  const match=String(value||'').match(/\[\[BIRTH:([^\]]+)\]\]/);
+  return {note:String(value||'').replace(/\[\[BIRTH:[^\]]+\]\]/,'').trim(),birth:match?match[1]:''};
+}
+function packCustomerNotes(note,birth){
+  const clean=normalizeDigits(birth||'').trim().replace(/[-.]/g,'/');
+  if(clean && !/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(clean)){alert('تاریخ تولد را به شکل ۱۳۵۵/۰۵/۲۰ وارد کنید.');throw new Error('تاریخ تولد نامعتبر');}
+  return [note,clean?`[[BIRTH:${clean}]]`: ''].filter(Boolean).join('\n')||null;
+}
+function birthdayDaysRemaining(value){
+  const clean=normalizeDigits(value).trim().replace(/[-.]/g,'/');
+  if(!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(clean))return null;
+  const [,m,d]=clean.split('/').map(Number);
+  if(m<1||m>12||d<1||d>31)return null;
+  const today=new Date();today.setHours(12,0,0,0);
+  for(let offset=0;offset<=7;offset++){
+    const candidate=new Date(today);candidate.setDate(candidate.getDate()+offset);
+    const key=jalaliKeyFromDate(candidate).split('/');
+    if(Number(key[1])===m&&Number(key[2])===d)return offset;
+  }
+  return null;
+}
+async function saveBirthday(){
+  const id=$('bCustomer').value;const date=normalizeDigits($('bDate').value).trim().replace(/[-.]/g,'/');
+  if(!id){alert('ابتدا مشتری را انتخاب کنید.');return;}
+  if(!/^\d{4}\/\d{1,2}\/\d{1,2}$/.test(date)){alert('تاریخ تولد را به شکل ۱۳۵۵/۰۵/۲۰ وارد کنید.');return;}
+  const customer=data.customers.find(c=>c.id===id);if(!customer)return;
+  const notes=packCustomerNotes(customer.note,date);
+  const {error}=await db.from('customers').update({notes}).eq('id',id);
+  if(error){alert('خطا در ذخیره تاریخ تولد: '+error.message);return;}
+  $('bDate').value='';await loadData();alert('تاریخ تولد ذخیره شد.');
+}
+function sendBirthdaySMS(phoneEncoded,nameEncoded){
+  const phone=decodeURIComponent(phoneEncoded||'');const name=decodeURIComponent(nameEncoded||'مشتری');
+  if(!phone){alert('شماره موبایل این مشتری ثبت نشده است.');return;}
+  const body=`${name} عزیز، زادروزتان مبارک! برای شما سلامتی، شادی و موفقیت روزافزون آرزو می‌کنیم. با احترام، بیمه‌یار`;
+  window.location.href='sms:'+phone+'?body='+encodeURIComponent(body);
+}
+function renderBirthdays(){
+  $('bCustomer').innerHTML='<option value="">انتخاب مشتری</option>'+data.customers.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.birth?' - '+esc(c.birth):''}</option>`).join('');
+  const rows=data.customers.map(c=>({...c,days:birthdayDaysRemaining(c.birth)})).filter(c=>c.days!==null).sort((a,b)=>a.days-b.days);
+  if(!rows.length){$('birthdayContent').innerHTML='برای امروز و ۷ روز آینده تولدی ثبت نشده است. تاریخ تولد مشتریان را در فرم بالا وارد کنید.';return;}
+  $('birthdayContent').innerHTML=rows.map(c=>`<div class="item"><b>${esc(c.name)}</b><br>تاریخ تولد: ${esc(c.birth)}<br>${c.days===0?'<b style="color:#15803d">امروز تولد این مشتری است!</b>':`تا تولد ${fa(c.days)} روز باقی مانده است.`}<br><button class="primary" onclick="sendBirthdaySMS('${encodeURIComponent(c.phone||'')}','${encodeURIComponent(c.name||'مشتری')}')">آماده‌سازی پیام تبریک تولد</button></div>`).join('');
+}
 
 // باز کردن برنامه پیامک گوشی با شماره و متن آماده؛ ارسال نهایی با تأیید کاربر است.
 function sendSMS(phoneEncoded,nameEncoded){
@@ -273,7 +329,6 @@ function jalaliDaysRemaining(value){
   const todayKey = jalaliKeyFromDate(today);
   return target < todayKey ? -367 : null;
 }
-
 // پیامک اختصاصی یادآوری؛ باز شدن برنامه پیامک گوشی و ارسال با تأیید کاربر
 function sendPolicyReminder(phoneEncoded,nameEncoded,typeEncoded,companyEncoded,numberEncoded,endEncoded,days){
   const phone=decodeURIComponent(phoneEncoded||'');
@@ -318,12 +373,13 @@ function render(){
   $('policyCount').textContent=fa(data.policies.length);
   $('premiumTotal').textContent=fa(data.policies.reduce((s,p)=>s+p.premium,0));
   $('commissionTotal').textContent=fa(data.policies.reduce((s,p)=>s+p.commission,0));
-  $('customerList').innerHTML=data.customers.map(c=>`<div class="item"><b>${esc(c.name)}</b><br>موبایل: ${esc(c.phone)}<br>کد ملی: ${esc(c.code)}<br>یادداشت: ${esc(c.note)}<br><button class="primary" onclick="sendSMS('${encodeURIComponent(c.phone||'')}','${encodeURIComponent(c.name||'مشتری')}')">ارسال پیامک</button> <button class="danger" onclick="deleteCustomer('${c.id}')">حذف</button></div>`).join('')||'مشتری ثبت نشده است.';
+  $('customerList').innerHTML=data.customers.map(c=>`<div class="item"><b>${esc(c.name)}</b><br>موبایل: ${esc(c.phone)}<br>کد ملی: ${esc(c.code)}<br>تاریخ تولد: ${esc(c.birth||'ثبت نشده')}<br>یادداشت: ${esc(c.note)}<br><button class="primary" onclick="sendSMS('${encodeURIComponent(c.phone||'')}','${encodeURIComponent(c.name||'مشتری')}')">ارسال پیامک</button> <button class="danger" onclick="deleteCustomer('${c.id}')">حذف</button></div>`).join('')||'مشتری ثبت نشده است.';
   $('pCustomer').innerHTML='<option value="">انتخاب مشتری</option>'+data.customers.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   $('policyList').innerHTML=data.policies.map(p=>`<div class="item"><b>${esc(p.type)}</b> - ${esc(p.company)}<br>مشتری: ${esc(customerName(p.customerId))}<br>شماره: ${esc(p.number)}<br>روش فروش: ${esc(p.channel)}<br>حق بیمه: ${fa(p.premium)} تومان<br>کمیسیون: ${fa(p.commission)} تومان<br>شروع: ${esc(p.start)} | پایان: ${esc(p.end)}<br><button class="danger" onclick="deletePolicy('${p.id}')">حذف</button></div>`).join('')||'بیمه‌نامه‌ای ثبت نشده است.';
   $('recentPolicies').innerHTML=data.policies.slice(-5).reverse().map(p=>`<div class="item">${esc(customerName(p.customerId))} - ${esc(p.type)}</div>`).join('')||'هنوز بیمه‌ای ثبت نشده است.';
   $('reportContent').innerHTML=`تعداد مشتریان: ${fa(data.customers.length)}<br>تعداد بیمه‌نامه‌ها: ${fa(data.policies.length)}<br>مجموع حق بیمه: ${fa(data.policies.reduce((s,p)=>s+p.premium,0))} تومان<br>مجموع کمیسیون: ${fa(data.policies.reduce((s,p)=>s+p.commission,0))} تومان<br><hr>`+['فروش مستقیم','ازکی','بیمه‌بازار','نمایندگی'].map(ch=>{let a=data.policies.filter(p=>p.channel===ch);return `${ch}: ${fa(a.length)} بیمه‌نامه - ${fa(a.reduce((s,p)=>s+p.premium,0))} تومان<br>`;}).join('');
   renderReminders();
+  renderBirthdays();
 }
 
 function backup(){
@@ -344,7 +400,7 @@ function restore(){
       for(const c of x.customers){
         const {data:created,error}=await db.from('customers').insert({
           user_id:currentUser.id, full_name:c.name, mobile:c.phone||'',
-          national_id:c.code||null, notes:c.note||null
+          national_id:c.code||null, notes:packCustomerNotes(c.note||'',c.birth||'')
         }).select('id').single();
         if(error)throw error;
         idMap[c.id]=created.id;
@@ -372,4 +428,3 @@ function restore(){
 </script>
 </body>
 </html>
-

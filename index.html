@@ -65,6 +65,8 @@ form button{width:100%}
 <div class="stat">بیمه‌نامه‌ها<strong id="policyCount">۰</strong></div>
 <div class="stat">حق بیمه<strong id="premiumTotal">۰</strong></div>
 <div class="stat">کمیسیون<strong id="commissionTotal">۰</strong></div>
+<div class="stat">تولدهای امروز<strong id="todayBirthdayCount">۰</strong></div>
+<div class="stat">سررسیدهای ۳۰ روز آینده<strong id="upcomingPolicyCount">۰</strong></div>
 </div></div>
 <div class="panel"><h3>آخرین بیمه‌نامه‌ها</h3><div id="recentPolicies">هنوز بیمه‌ای ثبت نشده است.</div></div>
 </section>
@@ -373,6 +375,8 @@ function render(){
   $('policyCount').textContent=fa(data.policies.length);
   $('premiumTotal').textContent=fa(data.policies.reduce((s,p)=>s+p.premium,0));
   $('commissionTotal').textContent=fa(data.policies.reduce((s,p)=>s+p.commission,0));
+  $('todayBirthdayCount').textContent=fa(data.customers.filter(c=>birthdayDaysRemaining(c.birth)===0).length);
+  $('upcomingPolicyCount').textContent=fa(data.policies.filter(p=>{const days=jalaliDaysRemaining(p.end);return days!==null&&days>=0&&days<=30;}).length);
   $('customerList').innerHTML=data.customers.map(c=>`<div class="item"><b>${esc(c.name)}</b><br>موبایل: ${esc(c.phone)}<br>کد ملی: ${esc(c.code)}<br>تاریخ تولد: ${esc(c.birth||'ثبت نشده')}<br>یادداشت: ${esc(c.note)}<br><button class="primary" onclick="sendSMS('${encodeURIComponent(c.phone||'')}','${encodeURIComponent(c.name||'مشتری')}')">ارسال پیامک</button> <button class="danger" onclick="deleteCustomer('${c.id}')">حذف</button></div>`).join('')||'مشتری ثبت نشده است.';
   $('pCustomer').innerHTML='<option value="">انتخاب مشتری</option>'+data.customers.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
   $('policyList').innerHTML=data.policies.map(p=>`<div class="item"><b>${esc(p.type)}</b> - ${esc(p.company)}<br>مشتری: ${esc(customerName(p.customerId))}<br>شماره: ${esc(p.number)}<br>روش فروش: ${esc(p.channel)}<br>حق بیمه: ${fa(p.premium)} تومان<br>کمیسیون: ${fa(p.commission)} تومان<br>شروع: ${esc(p.start)} | پایان: ${esc(p.end)}<br><button class="danger" onclick="deletePolicy('${p.id}')">حذف</button></div>`).join('')||'بیمه‌نامه‌ای ثبت نشده است.';

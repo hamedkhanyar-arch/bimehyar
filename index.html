@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -253,7 +254,7 @@ function jalaliKeyFromDate(date){
     year:'numeric',month:'2-digit',day:'2-digit'
   }).formatToParts(date);
   const get = type => parts.find(p=>p.type===type)?.value || '';
-  return `${get('year')}/${String(get('month')).padStart(2,'0')}/${String(get('day')).padStart(2,'0')}`;
+  return `${get('year')}/${get('month').padStart(2,'0')}/${get('day').padStart(2,'0')}`;
 }
 function jalaliDaysRemaining(value){
   const clean = normalizeDigits(value).trim().replace(/[-.]/g,'/');
@@ -268,9 +269,28 @@ function jalaliDaysRemaining(value){
     candidate.setDate(candidate.getDate()+offset);
     if(jalaliKeyFromDate(candidate)===target) return offset;
   }
+  // Dates older than one year are still identified as expired by their Jalali order.
   const todayKey = jalaliKeyFromDate(today);
   return target < todayKey ? -367 : null;
 }
+
+// پیامک اختصاصی یادآوری؛ باز شدن برنامه پیامک گوشی و ارسال با تأیید کاربر
+function sendPolicyReminder(phoneEncoded,nameEncoded,typeEncoded,companyEncoded,numberEncoded,endEncoded,days){
+  const phone=decodeURIComponent(phoneEncoded||'');
+  const name=decodeURIComponent(nameEncoded||'مشتری');
+  const type=decodeURIComponent(typeEncoded||'بیمه‌نامه');
+  const company=decodeURIComponent(companyEncoded||'');
+  const number=decodeURIComponent(numberEncoded||'');
+  const end=decodeURIComponent(endEncoded||'');
+  if(!phone){alert('شماره موبایل این مشتری ثبت نشده است. ابتدا شماره را در بخش مشتریان ثبت کنید.');return;}
+  let statusText;
+  if(days<0) statusText=`بیمه‌نامه شما ${fa(Math.abs(days))} روز پیش منقضی شده است`;
+  else if(days===0) statusText='بیمه‌نامه شما امروز به سررسید می‌رسد';
+  else statusText=`فقط ${fa(days)} روز تا سررسید بیمه‌نامه شما باقی مانده است`;
+  const body=`سلام ${name} عزیز، ${statusText}. نوع بیمه: ${type}، شرکت بیمه: ${company}، شماره بیمه‌نامه: ${number}، تاریخ پایان: ${end}. برای تمدید و پیگیری با ما تماس بگیرید. با احترام، بیمه‌یار`;
+  window.location.href='sms:'+phone+'?body='+encodeURIComponent(body);
+}
+
 function renderReminders(){
   const rows = data.policies.map(p=>({...p,days:jalaliDaysRemaining(p.end)}))
     .filter(p=>p.days!==null && p.days<=30)
@@ -285,10 +305,12 @@ function renderReminders(){
       : p.days===0
         ? `<span style="color:#b45309;font-weight:bold">امروز سررسید می‌شود</span>`
         : `<span style="color:#1769aa;font-weight:bold">${fa(p.days)} روز تا سررسید</span>`;
-    return `<div class="item"><b>${esc(customerName(p.customerId))}</b><br>
+    const customer=data.customers.find(c=>c.id===p.customerId)||{};
+    const smsButton=`<button class="primary" onclick="sendPolicyReminder('${encodeURIComponent(customer.phone||'')}','${encodeURIComponent(customer.name||'مشتری')}','${encodeURIComponent(p.type||'بیمه‌نامه')}','${encodeURIComponent(p.company||'')}','${encodeURIComponent(p.number||'')}','${encodeURIComponent(p.end||'')}',${p.days})">ارسال پیامک یادآوری</button>`;
+    return `<div class="item"><b>${esc(customer.name||'نامشخص')}</b><br>
       ${esc(p.type)} - ${esc(p.company)}<br>
       شماره بیمه‌نامه: ${esc(p.number)}<br>
-      تاریخ پایان: ${esc(p.end)}<br>${state}</div>`;
+      تاریخ پایان: ${esc(p.end)}<br>${state}<br>${smsButton}</div>`;
   }).join('');
 }
 function render(){
@@ -350,3 +372,4 @@ function restore(){
 </script>
 </body>
 </html>
+

@@ -285,7 +285,16 @@ async function saveBirthday(){
 function sendBirthdaySMS(phoneEncoded,nameEncoded){
   const phone=decodeURIComponent(phoneEncoded||'');const name=decodeURIComponent(nameEncoded||'مشتری');
   if(!phone){alert('شماره موبایل این مشتری ثبت نشده است.');return;}
-  const body=`${name} عزیز، زادروزتان مبارک! برای شما سلامتی، شادی و موفقیت روزافزون آرزو می‌کنیم. با احترام، بیمه‌یار`;
+  const body=`🎂🌹 تولدتان مبارک!
+
+آرزومندیم سال جدید زندگی‌تان سرشار از سلامتی، شادی، آرامش و موفقیت باشد.
+
+اعتماد شما افتخار ماست. ❤️
+
+بیمه‌یار؛ همراه شما برای آینده‌ای مطمئن‌تر.
+
+🌺 مشاوره، صدور و تمدید انواع بیمه‌نامه
+🚗 صدور و تمدید بیمه خودرو به‌صورت کاملاً غیرحضوری`;
   window.location.href='sms:'+phone+'?body='+encodeURIComponent(body);
 }
 function renderBirthdays(){

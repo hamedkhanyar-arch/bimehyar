@@ -283,18 +283,13 @@ async function saveBirthday(){
   $('bDate').value='';await loadData();alert('تاریخ تولد ذخیره شد.');
 }
 function sendBirthdaySMS(phoneEncoded,nameEncoded){
-  const phone=decodeURIComponent(phoneEncoded||'');const name=decodeURIComponent(nameEncoded||'مشتری');
+  const phone=decodeURIComponent(phoneEncoded||'');
   if(!phone){alert('شماره موبایل این مشتری ثبت نشده است.');return;}
-  const body=`🎂🌹 تولدتان مبارک!
-
-آرزومندیم سال جدید زندگی‌تان سرشار از سلامتی، شادی، آرامش و موفقیت باشد.
-
+  const body=`🎂🌹 تولدتان مبارک
 اعتماد شما افتخار ماست. ❤️
-
 بیمه‌یار؛ همراه شما برای آینده‌ای مطمئن‌تر.
-ارادتمند شما حسین خان یار 
-🌺 مشاوره، صدور و تمدید انواع بیمه‌نامه
-🚗 صدور و تمدید بیمه خودرو به‌صورت کاملاً غیرحضوری `;
+🌺 مشاوره، صدور و تمدید غیر حضوری انواع بیمه‌نامه
+ارادتمند شما حسین خان یار`;
   window.location.href='sms:'+phone+'?body='+encodeURIComponent(body);
 }
 function renderBirthdays(){
